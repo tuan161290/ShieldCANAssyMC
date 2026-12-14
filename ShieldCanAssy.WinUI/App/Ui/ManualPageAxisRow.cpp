@@ -7,6 +7,7 @@
 #include "Controller/McControl.h"
 #include "Infor/AxisId.h"
 #include "Lang/Loc.h"
+#include "Ui/CrashGuard.h"
 #include "Ui/Dialogs.h"
 #include "Ui/JogControl.h"
 #include "Ui/UiUtil.h"
@@ -77,7 +78,8 @@ namespace ui::manualpage
             if (tip) ToolTipService::SetToolTip(box, box_value(tip));
 
             auto token = std::make_shared<winrt::event_token>();
-            *token = box.Loaded([token](WF::IInspectable const& sender, RoutedEventArgs const&) {
+            // Loaded chạy trong nhịp layout của XAML: exception lọt ra ở đó là XAML kết thúc app (ui::Guard).
+            *token = box.Loaded([token](WF::IInspectable const& sender, RoutedEventArgs const&) { Guard("NumberBox template", [&] {
                 auto nb = sender.as<NumberBox>();
                 nb.Loaded(*token);
                 nb.ApplyTemplate();
@@ -97,7 +99,7 @@ namespace ui::manualpage
                     del.IsHitTestVisible(false);
                     del.IsTabStop(false);
                 }
-            });
+            }); });
             return box;
         }
 
@@ -232,7 +234,9 @@ namespace ui::manualpage
                 m_brakeHoldTimer = winrt::Microsoft::UI::Dispatching::DispatcherQueue::GetForCurrentThread().CreateTimer();
                 m_brakeHoldTimer.Interval(std::chrono::milliseconds(100));
                 m_brakeHoldTimer.IsRepeating(true);
-                m_brakeHoldTimer.Tick([weak](auto&&, auto&&) { if (auto self = weak.lock()) self->BrakeHoldTick(); });
+                m_brakeHoldTimer.Tick([weak](auto&&, auto&&) {
+                    Guard("Brake hold timer", [&] { if (auto self = weak.lock()) self->BrakeHoldTick(); });
+                });
             }
             cell.Child(group);
             line.Children().Append(cell);

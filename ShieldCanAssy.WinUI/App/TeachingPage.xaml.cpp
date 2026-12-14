@@ -17,6 +17,7 @@
 #include "Infor/IoMap.h"
 #include "Lang/Loc.h"
 #include "Ui/Controls.h"
+#include "Ui/CrashGuard.h"
 #include "Ui/Dialogs.h"
 #include "Ui/JogControl.h"
 #include "Ui/UiUtil.h"
@@ -323,8 +324,9 @@ namespace winrt::ShieldCanAssy::implementation
             if (index == 1) s->SetScanOrder(sca::EScanOrder::Serpentine);
             else if (index == 0) s->SetScanOrder(sca::EScanOrder::RowMajor);
         });
+        // SizeChanged chạy trong nhịp layout của XAML: exception lọt ra ở đó là XAML kết thúc app (ui::Guard).
         TraversalCanvas().SizeChanged([weak](auto&&, auto&&) {
-            if (auto s = weak.get()) s->SyncScanRadios();
+            ui::Guard("Scan order preview", [&] { if (auto s = weak.get()) s->SyncScanRadios(); });
         });
 
         // ── mốc CAM top-down ──
@@ -375,11 +377,13 @@ namespace winrt::ShieldCanAssy::implementation
         click(ApplyTrimButton(), [](TeachingPage& p) { p.ApplyPlaceTrim(); });
         click(ClearTrimButton(), [](TeachingPage& p) { p.ClearPlaceTrim(); });
         CellScroll().SizeChanged([weak](auto&&, SizeChangedEventArgs const& e) {
-            if (auto s = weak.get())
-            {
-                s->m_cellView.FitWidth(e.NewSize().Width);
-                s->m_cellView2.FitWidth(e.NewSize().Width);
-            }
+            ui::Guard("Cell grid width", [&] {
+                if (auto s = weak.get())
+                {
+                    s->m_cellView.FitWidth(e.NewSize().Width);
+                    s->m_cellView2.FitWidth(e.NewSize().Width);
+                }
+            });
         });
 
         // ── tốc độ jog — CHUNG cho mọi trục và mọi trang (McFunction::JogFast) ──

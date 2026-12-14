@@ -3,6 +3,7 @@
 
 #include "Lang/Loc.h"
 #include "SysConfig/UserAccess.h"
+#include "Ui/CrashGuard.h"
 #include "Ui/Dialogs.h"
 #include "Ui/UiUtil.h"
 
@@ -147,8 +148,8 @@ namespace ui
                     if (g_current.Error) g_current.Error.Text(L"");
                 });
                 if (i == 0)
-                    box.Loaded([](auto&&, auto&&) {
-                        if (!g_current.Boxes.empty()) g_current.Boxes.front().Focus(FocusState::Programmatic);
+                    box.Loaded([](auto&&, auto&&) {   // nhịp layout của XAML — ui::Guard
+                        Guard("Login focus", [] { if (!g_current.Boxes.empty()) g_current.Boxes.front().Focus(FocusState::Programmatic); });
                     });
                 g_current.Boxes.push_back(box);
                 content.Children().Append(box);

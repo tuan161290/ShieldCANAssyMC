@@ -16,9 +16,12 @@ namespace winrt::ShieldCanAssy::implementation
     {
         // Đối tượng Xaml không được gọi InitializeComponent trong hàm dựng.
         // Xem https://github.com/microsoft/cppwinrt/tree/master/nuget#initializecomponent
+        // Handled chỉ cứu được lỗi từ handler sự kiện nhập liệu. Lỗi trong nhịp layout/render của XAML (CXcpDispatcher::Tick)
+        // đi đường "final" → FailFastWithStowedExceptions dù Handled = true (dump 2026-11-16/17) — các handler chạy trong
+        // nhịp đó tự chặn bằng ui::Guard. Mã HRESULT ghi kèm để khớp với Event Log / WER.
         UnhandledException([](Windows::Foundation::IInspectable const&, UnhandledExceptionEventArgs const& e) {
             e.Handled(true);
-            ui::AppHost::OnUnhandledUiException(ui::U8(e.Message()));
+            ui::AppHost::OnUnhandledUiException(std::format("0x{:08X} {}", static_cast<uint32_t>(e.Exception()), ui::U8(e.Message())));
         });
     }
 

@@ -4,6 +4,7 @@
 #include <cstring>
 
 #include "Communication/ImageData.h"
+#include "Ui/CrashGuard.h"
 #include "Ui/JogControl.h"
 #include "Ui/UiUtil.h"
 #include "Utility/DateTimeText.h"
@@ -151,7 +152,8 @@ namespace ui
     void HideTextBoxDeleteButton(TextBox const& box)
     {
         auto token = std::make_shared<winrt::event_token>();
-        *token = box.Loaded([token](WF::IInspectable const& sender, RoutedEventArgs const&) {
+        // Loaded chạy trong nhịp layout của XAML: exception lọt ra ở đó là XAML kết thúc app (ui::Guard).
+        *token = box.Loaded([token](WF::IInspectable const& sender, RoutedEventArgs const&) { Guard("TextBox template", [&] {
             auto tb = sender.as<TextBox>();
             tb.Loaded(*token);
             tb.ApplyTemplate();
@@ -165,7 +167,7 @@ namespace ui
             button.Opacity(0);
             button.IsHitTestVisible(false);
             button.IsTabStop(false);
-        });
+        }); });
     }
 
     // ══════════ Hàng jog ══════════

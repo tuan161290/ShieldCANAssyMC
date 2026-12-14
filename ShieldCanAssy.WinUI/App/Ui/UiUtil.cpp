@@ -8,6 +8,7 @@
 #include "Communication/AxisAngle.h"
 #include "Communication/IAxis.h"
 #include "Lang/Loc.h"
+#include "Ui/CrashGuard.h"
 
 using namespace winrt;
 using namespace winrt::Microsoft::UI::Xaml;
@@ -265,10 +266,13 @@ namespace ui
             // Template chưa dựng thì chưa có GlowHost: gắn quầng sáng khi nút vào cây hiển thị, theo
             // tint tại THỜI ĐIỂM đó (có thể đã đổi tiếp trong lúc chờ).
             auto token = std::make_shared<winrt::event_token>();
+            // Loaded chạy trong nhịp layout của XAML: exception lọt ra ở đó là XAML kết thúc app (ui::Guard).
             *token = button.Loaded([token](Windows::Foundation::IInspectable const& sender, RoutedEventArgs const&) {
-                auto b = sender.as<Button>();
-                b.Loaded(*token);
-                ApplyButtonGlow(b, GlowOf(unbox_value_or<int32_t>(b.GetValue(TintProperty()), 0)));
+                Guard("Button glow", [&] {
+                    auto b = sender.as<Button>();
+                    b.Loaded(*token);
+                    ApplyButtonGlow(b, GlowOf(unbox_value_or<int32_t>(b.GetValue(TintProperty()), 0)));
+                });
             });
         }
     }
@@ -286,10 +290,9 @@ namespace ui
             return;
         }
         g_queue.TryEnqueue([fn = std::move(fn)] {
-            // Exception lọt ra khỏi một việc xếp hàng sẽ đi thẳng tới ranh giới WinRT và kết thúc app.
-            try { fn(); }
-            catch (winrt::hresult_error const&) {}
-            catch (std::exception const&) {}
+            // Exception lọt ra khỏi một việc xếp hàng đi thẳng tới DispatcherQueue và kết thúc app: nuốt, nhưng ghi log kèm
+            // nơi ném (trước đây nuốt im lặng — lỗi không để lại dấu vết nào).
+            Guard("Queued UI work", fn);
         });
     }
 

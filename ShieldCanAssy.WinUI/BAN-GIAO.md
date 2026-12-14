@@ -410,6 +410,21 @@ Giao diện: `ShieldCanAssy.exe --root <tạm>\data --shot <tạm>\png` rồi xe
   đang chạy… Danh sách đủ ở `C:\PGM\ServoControl\Cpp\README.md`.
 - Không có binding/`INotifyPropertyChanged`: UI đọc theo nhịp 100 ms, nên có thể trễ tối đa một nhịp so với WPF.
 
+- **App crash 0xC000027B trong `Microsoft.UI.Xaml.dll`** (2026-11-07 21:55, 11-16 23:05, 11-17 08:52):
+  - **Dấu hiệu:** log chỉ còn một dòng `Unhandled UI exception: The parameter is incorrect` hoặc `Unspecified error`, App chết ngay sau đó.
+  - **Đường crash:** đọc từ dump `%LOCALAPPDATA%\CrashDumps\ShieldCanAssy.exe.<pid>.dmp`, có symbol công khai của XAML.
+    - Lỗi nổ trong nhịp layout/render của XAML: `CXcpDispatcher::Tick` → `ErrorHelper::ReportUnhandledError` → `OnFinalUnhandledErrorDetected` → `FailFastWithStowedExceptions`.
+    - Lỗi đi đường "final" này thì `Handled = true` trong `App::UnhandledException` không cứu được.
+    - Minidump mặc định không có heap, nên không đọc được stowed exception để biết nơi phát sinh.
+  - **Đã sửa:**
+    - `ui::Guard` (`Ui\CrashGuard.h`) bọc mọi handler chạy trong nhịp đó (`SizeChanged`, `Loaded`, `Unloaded`, `IsEnabledChanged`), các timer `DispatcherQueue` (nhịp UI, banner, Brake Off) và `PostUi`. Trước đây `PostUi` nuốt lỗi im lặng.
+    - Exception tới ranh giới WinRT, tới `ui::Guard` hay `PostUi` giờ được ghi log nhóm `Crash` kèm nơi ném. Một vectored handler chụp stack lúc ném, vì khối catch của MSVC x64 (FH4) không còn thấy khung đã ném.
+    - Mỗi lỗi ghi hai dòng: dòng `… — at exe+0x…` ghi ngay, dòng `… — in Hàm (File.cpp:dòng)` tra pdb cạnh exe trên luồng nền.
+    - Đã thử 2026-11-18 trên bản scratch (`--shot`, cài tạm exception E_INVALIDARG trong nhịp UI và `std::runtime_error` qua `PostUi`): App chạy tiếp tới hết, dòng `in` chỉ đúng hàm ném, lần ném thứ hai trong 10 s bị gộp.
+  - **Chưa biết** lỗi gốc nằm trong code App hay trong XAML/VisionMaster.
+    - Lần sau, nếu log có dòng `Crash` thì dòng đó chỉ ra hàm gây lỗi.
+    - Nếu không có thì cần dump đầy đủ: `LocalDumps\ShieldCanAssy.exe`, `DumpType=2`.
+
 ---
 
 ## 10. Trình tự đưa lên máy (đề xuất)

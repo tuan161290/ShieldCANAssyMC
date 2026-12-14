@@ -7,6 +7,7 @@
 #include <thread>
 
 #include "Controller/McControl.h"
+#include "Ui/CrashGuard.h"
 #include "Utility/Log/LogWorker.h"
 
 using namespace winrt;
@@ -141,9 +142,10 @@ namespace ui
         button.AddHandler(UIElement::PointerReleasedEvent(), box_value(released), true);
         button.AddHandler(UIElement::PointerCanceledEvent(), box_value(released), true);
         button.AddHandler(UIElement::PointerCaptureLostEvent(), box_value(released), true);
-        // Nút bị vô hiệu (máy chuyển bận) hoặc rời cây hiển thị giữa lúc đang giữ: dừng luôn.
-        button.IsEnabledChanged([state](auto&&, auto&&) { Release(state); });
-        button.Unloaded([state](auto&&, auto&&) { Release(state); });
+        // Nút bị vô hiệu (máy chuyển bận) hoặc rời cây hiển thị giữa lúc đang giữ: dừng luôn. Hai sự kiện này có thể bắn
+        // trong nhịp layout của XAML — ui::Guard.
+        button.IsEnabledChanged([state](auto&&, auto&&) { Guard("Jog release", [&] { Release(state); }); });
+        button.Unloaded([state](auto&&, auto&&) { Guard("Jog release", [&] { Release(state); }); });
     }
 
     void StopActiveJogs()
@@ -182,7 +184,7 @@ namespace ui
         button.AddHandler(UIElement::PointerReleasedEvent(), box_value(released), true);
         button.AddHandler(UIElement::PointerCanceledEvent(), box_value(released), true);
         button.AddHandler(UIElement::PointerCaptureLostEvent(), box_value(released), true);
-        button.IsEnabledChanged([state](auto&&, auto&&) { EndHold(state); });
-        button.Unloaded([state](auto&&, auto&&) { EndHold(state); });
+        button.IsEnabledChanged([state](auto&&, auto&&) { Guard("Hold release", [&] { EndHold(state); }); });
+        button.Unloaded([state](auto&&, auto&&) { Guard("Hold release", [&] { EndHold(state); }); });
     }
 }

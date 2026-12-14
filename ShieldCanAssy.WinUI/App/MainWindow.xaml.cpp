@@ -24,6 +24,7 @@
 #include "SysConfig/AppPaths.h"
 #include "SysConfig/UserAccess.h"
 #include "Ui/AppHost.h"
+#include "Ui/CrashGuard.h"
 #include "Ui/JogControl.h"
 #include "Ui/LoginDialog.h"
 #include "Ui/StatusColors.h"
@@ -126,7 +127,8 @@ namespace winrt::ShieldCanAssy::implementation
         m_timer = DispatcherQueue().CreateTimer();
         m_timer.Interval(std::chrono::milliseconds(tickMs));
         m_timer.IsRepeating(true);
-        m_timer.Tick([this](auto&&, auto&&) { OnTick(); });
+        // Exception lọt ra khỏi Tick đi thẳng tới DispatcherQueue → XAML kết thúc app (0xC000027B) — OnTick tự chặn từng phần.
+        m_timer.Tick([this](auto&&, auto&&) { ui::Guard("UI tick", [this] { OnTick(); }); });
         m_timer.Start();
 
         if (!ui::AppHost::Options().ShotMode())
@@ -135,7 +137,7 @@ namespace winrt::ShieldCanAssy::implementation
             // chạy lồng trong sự kiện XAML → XAML fail-fast 0xC000027B / E_UNEXPECTED (2026-10-18, bắt bằng debugger: stack
             // OnRootLoaded → NtUserShowWindow → CoreMessaging → RoFailFast). Chỉ xảy ra khi Init xong trước Loaded nên lúc
             // có lúc không. Hoãn sang một lượt hàng đợi riêng, ngoài khung sự kiện XAML.
-            DispatcherQueue().TryEnqueue(Microsoft::UI::Dispatching::DispatcherQueuePriority::Low, [weak] {
+            DispatcherQueue().TryEnqueue(Microsoft::UI::Dispatching::DispatcherQueuePriority::Low, [weak] { ui::Guard("Window maximize", [weak] {
                 auto self = weak.get();
                 if (!self || self->m_shutdown) return;
                 if (auto presenter = self->AppWindow().Presenter().try_as<Microsoft::UI::Windowing::OverlappedPresenter>())
@@ -153,7 +155,7 @@ namespace winrt::ShieldCanAssy::implementation
                     BOOL cloak = FALSE;
                     DwmSetWindowAttribute(self->m_hwnd, DWMWA_CLOAK, &cloak, sizeof cloak);
                 });
-            });
+            }); });
         }
         else
         {
@@ -526,7 +528,7 @@ namespace winrt::ShieldCanAssy::implementation
             e.Cancel(true);   // InfoBar tự đóng thì lần sau không mở lại được — Popup mới là thứ ẩn/hiện
             (void)sender;
         });
-        m_banner.SizeChanged([this](auto&&, auto&&) { PositionBanner(); });
+        m_banner.SizeChanged([this](auto&&, auto&&) { ui::Guard("Banner position", [this] { PositionBanner(); }); });
 
         // Popup là cây hiển thị riêng, không thừa hưởng font của cửa sổ chính.
         ContentControl host;
@@ -545,7 +547,7 @@ namespace winrt::ShieldCanAssy::implementation
         m_bannerTimer = DispatcherQueue().CreateTimer();
         m_bannerTimer.Interval(std::chrono::seconds(10));
         m_bannerTimer.IsRepeating(false);
-        m_bannerTimer.Tick([this](auto&&, auto&&) { HideBanner(); });
+        m_bannerTimer.Tick([this](auto&&, auto&&) { ui::Guard("Banner timer", [this] { HideBanner(); }); });
     }
 
     void MainWindow::HideBanner()
@@ -711,11 +713,15 @@ namespace winrt::ShieldCanAssy::implementation
         if (m_shutdown || m_inTick) return;
         m_inTick = true;
         struct Reset { bool& flag; ~Reset() { flag = false; } } reset{ m_inTick };
-        if (!m_coreReady && ui::AppHost::CoreReady()) OnCoreReady();
-        UpdateShell();
+        // Từng phần chặn riêng: một trang lỗi không làm đứng thanh trạng thái hay dashboard khởi động (ui::Guard ghi log
+        // kèm nơi ném, mỗi chỗ tối đa một dòng / 10 s).
+        ui::Guard("Shell refresh", [this] {
+            if (!m_coreReady && ui::AppHost::CoreReady()) OnCoreReady();
+            UpdateShell();
+        });
         if (m_coreReady)
-            if (auto page = PageOf(m_section)) page->OnTick();
-        UpdateStartup();
+            if (auto page = PageOf(m_section)) ui::Guard("Page refresh", [page] { page->OnTick(); });
+        ui::Guard("Startup board", [this] { UpdateStartup(); });
     }
 
     void MainWindow::OnAppWindowChanged(Microsoft::UI::Windowing::AppWindow const&,

@@ -21,6 +21,7 @@
 #include "Infor/AlarmManager.h"
 #include "Lang/Loc.h"
 #include "Ui/AppHost.h"
+#include "Ui/CrashGuard.h"
 #include "Ui/Dialogs.h"
 #include "Ui/JogControl.h"
 #include "Ui/UiUtil.h"
@@ -270,7 +271,7 @@ namespace winrt::ShieldCanAssy::implementation
 
     void MainPage::OnModeTrackSizeChanged(WF::IInspectable const&, SizeChangedEventArgs const&)
     {
-        PlaceModeThumb(false);
+        ui::Guard("Mode switch thumb", [this] { PlaceModeThumb(false); });   // nhịp layout của XAML — ui::Guard
     }
 
     // RunningData là POCO ghi từ thread điều khiển — đọc theo nhịp hiển thị như MainViewModel.Refresh.
