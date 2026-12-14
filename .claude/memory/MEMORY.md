@@ -1,0 +1,10 @@
+- [This PC is the assembly machine](project_assembly_machine_is_this_pc.md) — real servo/Fastech/IO here; Debug bin runs live with SimulationMode=false
+- [Git repos & ServoControl layout](project_git_repos_layout.md) — bare repos in SeaDrive "Shared with me\Actro" (since 2026-10-14); ServoControl cloned beside project, ref ..\..\ServoControl; vision job (.solw) lives in Seafile ShieldCANAssyMC.VisionJob, not git; GitHub repo is PUBLIC, memory copy in .claude/memory is redacted
+- [Preview tool spawns vServerApp](feedback_preview_tool_spawns_vserver.md) — XAML-to-PNG preview still started VisionMaster; only run while the App is closed
+- [git.exe path](reference_git_exe_path.md) — git not on PATH here; use VS 18 bundled git
+- [Self-test on assembly machine](project_selftest_on_assembly_machine.md) — run from scratch-copy build (own _RunData, sim); App must be closed; 773/0 in ~63 s
+- [Wording: chụp, not soi](feedback_wording_chup_not_soi.md) — Vietnamese text says "chụp"/"capture" for camera inspection, never "soi"
+- [Manual slide decks](reference_manual_slide_decks.md) — operator + teaching/vision-calib manuals as Slides artifacts (2026-10-23), Vietnamese, download .pptx from Share menu
+- [Manual images must be real](feedback_docs_real_images.md) — capture from the real App on the machine, not simulation; drive it with a safe-list, no calib-overwriting buttons
+- [Master password is secret](feedback_master_password_secret.md) — only the user knows it; never write, mention or hint at it in UI, docs, tests, commits or replies
+- [WinUI 3 C++ port](project_winui_cpp_port.md) — since 2026-10-18: ShieldCanAssy.WinUI\ + ServoControl\Cpp, English UI ≤2-word buttons; MSVC v145 installed
